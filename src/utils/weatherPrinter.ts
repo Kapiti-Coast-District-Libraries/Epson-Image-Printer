@@ -2,6 +2,7 @@
  * Weather Thermal Receipt Generator
  * Uses Open-Meteo API (Free, No Key, No CORS issues)
  */
+import { fetchJson } from './fetchJson';
 
 interface WeatherData {
   time: string[];
@@ -98,9 +99,7 @@ function drawCloudShape(ctx: CanvasRenderingContext2D, cx: number, cy: number, s
 export async function generateWeatherImage(lat = -40.9006, lon = 175.0067, locationName = "PARAPARAUMU"): Promise<string> {
   // 1. Fetch 7-Day Forecast from Open-Meteo
   const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto`;
-  const res = await fetch(url);
-  if (!res.ok) throw new Error("Weather API request failed");
-  const data = await res.json();
+  const data = await fetchJson(url, 'The weather service');
   const daily: WeatherData = data.daily;
 
   // 2. Setup Canvas (576px wide for high-density 80mm thermal canvas)

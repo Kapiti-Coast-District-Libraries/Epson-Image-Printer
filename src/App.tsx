@@ -19,6 +19,11 @@ import { generateWordSearchImage } from './utils/wordsearchPrinter';
 /** Fixed for the life of the page: set by ?library= in the kiosk's URL. */
 const LIBRARY = currentLibrary();
 
+/** Longest the kiosk may stay "busy" (ignoring buttons) before it unlocks itself. */
+const BUSY_LIMIT_MS = 20000;
+/** Longest the printer gets to accept a job before we report a problem. */
+const PRINTER_TIMEOUT_MS = 15000;
+
 const PRINTER_WIDTHS = {
   '58mm': 384, // Standard 58mm printer dot width
   '80mm': 576, // Standard 80mm printer dot width
@@ -139,6 +144,18 @@ export default function App() {
     const hourly = setInterval(warm, 15 * 60 * 1000);
     return () => { clearTimeout(startup); clearInterval(hourly); };
   }, []);
+
+  // Safety net: whatever happens, the buttons never stay locked for more than BUSY_LIMIT_MS.
+  // (Online sources give up after 8s and the printer after 15s, so a normal print is long done by then.)
+  useEffect(() => {
+    if (!isProcessing) return;
+    const watchdog = setTimeout(() => {
+      console.warn(`Still busy after ${BUSY_LIMIT_MS / 1000}s: unlocking the buttons.`);
+      setIsProcessing(false);
+      setUsbError('That took too long, so it was cancelled. Please press the button again.');
+    }, BUSY_LIMIT_MS);
+    return () => clearTimeout(watchdog);
+  }, [isProcessing]);
 
   // --- Print Generation Triggers ---
   const handleGenerateMaoriWord = async () => {
@@ -516,7 +533,7 @@ export default function App() {
       // A stalled printer (paper out, lid open) must not lock the buttons forever.
       await Promise.race([
         device.transferOut(endpoint.endpointNumber, data),
-        new Promise((_, reject) => setTimeout(() => reject(new Error('Printer did not respond. Check paper and lid.')), 20000)),
+        new Promise((_, reject) => setTimeout(() => reject(new Error('Printer did not respond. Check paper and lid.')), PRINTER_TIMEOUT_MS)),
       ]);
       
       // Log print type permanently (in the background, so a slow network can't hold up the kiosk)

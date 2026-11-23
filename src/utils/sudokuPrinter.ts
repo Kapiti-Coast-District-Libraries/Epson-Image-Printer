@@ -1,7 +1,8 @@
+import { fetchJson } from './fetchJson';
+
 export async function generateSudokuImage(): Promise<string> {
   // Fetch a puzzle grid from a free Sudoku API
-  const response = await fetch('https://sudoku-api.vercel.app/api/dosuku');
-  const data = await response.json();
+  const data = await fetchJson('https://sudoku-api.vercel.app/api/dosuku', 'The Sudoku service');
   const grid: number[][] = data.newboard.grids[0].value;
 
   // 576px matches standard 80mm thermal print resolution

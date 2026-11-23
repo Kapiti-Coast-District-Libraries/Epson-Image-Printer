@@ -1,3 +1,5 @@
+import { fetchJson } from './fetchJson';
+
 export async function generateMaoriWordImage(): Promise<string> {
   // Helper: Wrap text line by line on canvas
   function wrapText(
@@ -53,11 +55,8 @@ export async function generateMaoriWordImage(): Promise<string> {
   }
 
   // Fetch directly from live Vercel scraper
-  const response = await fetch('https://vercel-printer-khaki.vercel.app/api/kupu-o-te-ra');
-  if (!response.ok) throw new Error(`API response failed with status: ${response.status}`);
-
-  const data = await response.json();
-  if (data.error) throw new Error(`Scraper API Error: ${data.error}`);
+  const data = await fetchJson('https://vercel-printer-khaki.vercel.app/api/kupu-o-te-ra', 'Kupu o te Rā');
+  if (data.error) throw new Error(`Kupu o te Rā isn't available right now: ${data.error}`);
 
   const word = data.word || '';
   const translation = data.translation || '';

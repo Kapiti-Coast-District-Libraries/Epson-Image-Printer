@@ -2,6 +2,7 @@
  * Wikipedia Live "On This Day" Thermal Generator
  * Endpoint: https://en.wikipedia.org/api/rest_v1/feed/onthisday/events/{month}/{day}
  */
+import { fetchJson } from './fetchJson';
 
 interface HistoryEvent {
   year: number;
@@ -42,10 +43,7 @@ export async function generateHistoryImage(): Promise<string> {
   const day = String(now.getDate()).padStart(2, "0");
 
   // 1. Fetch live events from Wikipedia's public API
-  const res = await fetch(`https://en.wikipedia.org/api/rest_v1/feed/onthisday/events/${month}/${day}`);
-  if (!res.ok) throw new Error("Failed to fetch Wikipedia history data");
-  
-  const data = await res.json();
+  const data = await fetchJson(`https://en.wikipedia.org/api/rest_v1/feed/onthisday/events/${month}/${day}`, 'Wikipedia (On This Day)');
   const events: HistoryEvent[] = data.events || [];
 
   // Pick 3-4 notable events spread across different eras
