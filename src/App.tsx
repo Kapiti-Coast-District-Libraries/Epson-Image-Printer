@@ -5,7 +5,7 @@
 import { supabase } from "./supabase";
 import { currentLibrary } from "./library";
 import { useState, useRef, useEffect, ChangeEvent } from 'react';
-import { Upload, Printer, Settings, Image as ImageIcon, Trash2, RefreshCw, ZoomIn, Contrast, Cpu, AlertCircle, CheckCircle2, Grid, Languages, CloudSun, History, Route, Puzzle, Search } from 'lucide-react';
+import { Upload, Printer, Settings, Image as ImageIcon, Trash2, RefreshCw, ZoomIn, Contrast, Cpu, AlertCircle, CheckCircle2, Grid, Languages, CloudSun, History, Route, Puzzle, Search, Palette } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { generateSudokuImage } from './utils/sudokuPrinter';
 import { generateMaoriWordImage } from './utils/maoriPrinter';
@@ -14,6 +14,7 @@ import { generateHistoryImage } from './utils/historyPrinter';
 import { generateMazeImage } from './utils/mazePrinter';
 import { generateCrosswordImage, prewarmCrossword } from './utils/crosswordPrinter';
 import { generateWordSearchImage } from './utils/wordsearchPrinter';
+import { generateColouringImage } from './utils/colouringPrinter';
 
 // --- Constants ---
 /** Fixed for the life of the page: set by ?library= in the kiosk's URL. */
@@ -284,6 +285,24 @@ export default function App() {
     }
   };
 
+  const handleGenerateColouring = async () => {
+    activePrintTypeRef.current = 'Colouring';
+    setFileName(null);
+    setUsbError(null);
+    setIsProcessing(true);
+    try {
+      const colouringDataUrl = await generateColouringImage();
+      setImage(null);
+      setTimeout(() => {
+        setImage(colouringDataUrl);
+      }, 20);
+    } catch (err: any) {
+      console.error("Failed to generate Colouring page:", err);
+      setUsbError("Colouring page error: " + (err instanceof Error ? err.message : "Unknown error"));
+      setIsProcessing(false);
+    }
+  };
+
   // --- Global Keyboard Listener ---
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -358,6 +377,15 @@ export default function App() {
         e.keyCode === 55 ||
         e.keyCode === 103;
 
+      // Key 9 (NumLock ON/OFF support)
+      const isKeyNine =
+        e.key === '9' ||
+        e.key === 'PageUp' ||
+        e.code === 'Numpad9' ||
+        e.code === 'Digit9' ||
+        e.keyCode === 57 ||
+        e.keyCode === 105;
+
       const startCooldown = () => {
         isCooldownRef.current = true;
         setTimeout(() => {
@@ -393,6 +421,10 @@ export default function App() {
         e.preventDefault();
         startCooldown();
         handleGenerateWordSearch();
+      } else if (isKeyNine) {
+        e.preventDefault();
+        startCooldown();
+        handleGenerateColouring();
       }
     };
 
@@ -585,7 +617,7 @@ export default function App() {
             }
 
             // Line art with small text prints sharper as a plain threshold.
-            const isLineArt = activePrintTypeRef.current === 'Crossword' || activePrintTypeRef.current === 'Word Search';
+            const isLineArt = activePrintTypeRef.current === 'Crossword' || activePrintTypeRef.current === 'Word Search' || activePrintTypeRef.current === 'Colouring';
             if (!isLineArt) {
               applyThermalOptimise(gray, w, h, contrast);
               ditherAtkinson(gray, w, h, 128);
@@ -775,6 +807,15 @@ export default function App() {
             Word Search
             <kbd className="px-1.5 py-0.5 text-[9px] font-mono bg-white/10 rounded text-[#8E9299]">7</kbd>
           </button>
+
+          <button
+            onClick={handleGenerateColouring}
+            className="flex items-center gap-2 px-4 py-2 bg-white/5 hover:bg-white/10 border border-white/10 hover:border-white/20 rounded-full transition-all text-xs font-mono uppercase tracking-wider text-white"
+          >
+            <Palette className="w-4 h-4 text-[#FF4444]" />
+            Colouring
+            <kbd className="px-1.5 py-0.5 text-[9px] font-mono bg-white/10 rounded text-[#8E9299]">9</kbd>
+          </button>
           
           <button 
             onClick={() => fileInputRef.current?.click()}
@@ -896,7 +937,7 @@ export default function App() {
                   </div>
                   <h3 className="text-2xl font-bold text-white/80 tracking-tight">Awaiting Input</h3>
                   <p className="text-xs text-[#8E9299] max-w-sm mx-auto leading-relaxed uppercase tracking-widest font-mono">
-                    Press <kbd className="px-1.5 py-0.5 bg-white/10 rounded text-white">1</kbd> Kupu, <kbd className="px-1.5 py-0.5 bg-white/10 rounded text-white">2</kbd> Weather, <kbd className="px-1.5 py-0.5 bg-white/10 rounded text-white">3</kbd> Sudoku, <kbd className="px-1.5 py-0.5 bg-white/10 rounded text-white">4</kbd> On This Day, <kbd className="px-1.5 py-0.5 bg-white/10 rounded text-white">5</kbd> Maze, <kbd className="px-1.5 py-0.5 bg-white/10 rounded text-white">6</kbd> Crossword, or <kbd className="px-1.5 py-0.5 bg-white/10 rounded text-white">7</kbd> Word Search.
+                    Press <kbd className="px-1.5 py-0.5 bg-white/10 rounded text-white">1</kbd> Kupu, <kbd className="px-1.5 py-0.5 bg-white/10 rounded text-white">2</kbd> Weather, <kbd className="px-1.5 py-0.5 bg-white/10 rounded text-white">3</kbd> Sudoku, <kbd className="px-1.5 py-0.5 bg-white/10 rounded text-white">4</kbd> On This Day, <kbd className="px-1.5 py-0.5 bg-white/10 rounded text-white">5</kbd> Maze, <kbd className="px-1.5 py-0.5 bg-white/10 rounded text-white">6</kbd> Crossword, <kbd className="px-1.5 py-0.5 bg-white/10 rounded text-white">7</kbd> Word Search, or <kbd className="px-1.5 py-0.5 bg-white/10 rounded text-white">9</kbd> Colouring.
                   </p>
                 </motion.div>
               ) : (
