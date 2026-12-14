@@ -5,6 +5,7 @@ import { HashRouter, Routes, Route } from "react-router-dom";
 import App from "./App.tsx";
 import { UploadPage } from "./UploadPage";
 import AdminPage from "./AdminPage"; // Import new page
+import ColouringLab from "./ColouringLab";
 
 import "./index.css";
 
@@ -14,6 +15,7 @@ createRoot(document.getElementById("root")!).render(
         <Route path="/" element={<App />} />
         <Route path="/upload" element={<UploadPage />} />
         <Route path="/admin" element={<AdminPage />} /> {/* New Admin Route */}
+        <Route path="/colouring-lab" element={<ColouringLab />} />
       </Routes>
     </HashRouter>
 );
