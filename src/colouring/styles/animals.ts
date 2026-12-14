@@ -101,6 +101,72 @@ const ANIMALS: Animal[] = [
     ],
     dots: [[21, 33, 2]],
   },
+  {
+    name: 'Cat',
+    body: [ellipse(50, 70, 26, 24)],
+    under: [tube([[70, 86], [90, 80], [92, 60], [84, 50]], 8, 6)],
+    over: [
+      [[33, 26], [34, 4], [48, 17]], mirror([[33, 26], [34, 4], [48, 17]]),
+      circle(50, 34, 20),
+      [[47.5, 38], [52.5, 38], [50, 41.5]],
+      ellipse(40, 93, 8, 4.5), ellipse(60, 93, 8, 4.5),
+    ],
+    lines: [
+      new Shape().moveTo(50, 41.5).quad(47, 46, 43, 44).done(), new Shape().moveTo(50, 41.5).quad(53, 46, 57, 44).done(),
+      [[44, 40], [28, 37]], [[44, 42], [28, 44]], [[56, 40], [72, 37]], [[56, 42], [72, 44]],
+    ],
+    dots: [[43, 31, 2.6], [57, 31, 2.6]],
+  },
+  {
+    name: 'Elephant',
+    body: [ellipse(54, 50, 32, 23)],
+    under: [
+      tube([[12, 44], [7, 62], [11, 78], [18, 80]], 10, 6),
+      tube([[36, 62], [36, 88]], 13), tube([[48, 64], [48, 88]], 12),
+      tube([[66, 62], [66, 88]], 13), tube([[78, 60], [78, 86]], 12),
+      tube([[85, 46], [92, 60]], 3),
+    ],
+    over: [circle(22, 38, 15), rotEllipse(31, 42, 10, 15, 0.15)],
+    dots: [[16, 34, 1.8]],
+  },
+  {
+    name: 'Penguin',
+    body: [ellipse(50, 60, 17, 28)],
+    under: [
+      rotEllipse(23, 58, 7, 21, 0.25), mirror(rotEllipse(23, 58, 7, 21, 0.25)),
+      ellipse(40, 93, 9, 4), ellipse(60, 93, 9, 4),
+      ellipse(50, 52, 27, 41),
+    ],
+    over: [[[46, 29], [54, 29], [50, 37]]],
+    dots: [[43, 23, 2.2], [57, 23, 2.2]],
+  },
+  {
+    name: 'Octopus',
+    body: [ellipse(50, 34, 28, 26)],
+    under: Array.from({ length: 6 }, (_, i) => {
+      const x0 = 30 + i * 8, f = i - 2.5;
+      return tube([[x0, 50], [x0 + f * 3, 64], [x0 + f * 6, 76], [x0 + f * 8 + (f < 0 ? -6 : 6), 82]], 12, 7);
+    }),
+    over: [circle(40, 38, 6), circle(60, 38, 6)],
+    lines: [new Shape().moveTo(44, 48).quad(50, 53, 56, 48).done()],
+    dots: [[40.5, 38.5, 2.6], [60.5, 38.5, 2.6]],
+  },
+  {
+    name: 'Hedgehog',
+    body: [(() => {
+      const pts: Poly = [];
+      const n = 26;
+      for (let k = 0; k <= n; k++) {
+        const a = Math.PI + (Math.PI * k) / n;
+        const out = k % 2 ? 1 : 1.2;
+        pts.push([56 + 38 * out * Math.cos(a), 74 + 34 * out * Math.sin(a)]);
+      }
+      return pts;
+    })()],
+    under: [ellipse(34, 76, 6, 4), ellipse(72, 76, 6, 4)],
+    over: [new Shape().moveTo(30, 74).quad(26, 50, 14, 58).quad(2, 64, 4, 70).quad(10, 76, 30, 74).done()],
+    dots: [[4, 66, 2.4], [16, 60, 1.8]],
+  },
 ];
 
 // ---------------------------------------------------------------------------

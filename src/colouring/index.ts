@@ -4,9 +4,8 @@ import { geometric } from './styles/geometric';
 import { monster } from './styles/monster';
 import { colourByNumber, stainedGlass } from './styles/glass';
 import { patternAnimals } from './styles/animals';
-import { spirograph } from './styles/spirograph';
 
-export const STYLES: ColouringStyle[] = [mandala, monster, stainedGlass, patternAnimals, spirograph, geometric, colourByNumber];
+export const STYLES: ColouringStyle[] = [mandala, monster, stainedGlass, patternAnimals, geometric, colourByNumber];
 export const styleById = (id: string) => STYLES.find((s) => s.id === id);
 
 /**

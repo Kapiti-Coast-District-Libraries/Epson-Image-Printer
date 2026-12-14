@@ -3,7 +3,7 @@
  * Each picture is made of parts; each part lists the crayon colours for colour-by-number.
  * Earlier parts win where parts overlap (so spots sit on top of a mushroom cap).
  */
-import { circle, ellipse, Shape, star, type Point, type Poly } from './geom';
+import { circle, ellipse, Shape, star, tube, type Point, type Poly } from './geom';
 
 export interface PicturePart { polys: Poly[]; colours: string[] }
 export interface Picture { name: string; parts: PicturePart[]; background: string[] }
@@ -62,6 +62,21 @@ const moon = (): Poly => {
   return [...outer, ...inner];
 };
 
+const mirrorX = (p: Poly): Poly => p.map(([x, y]) => [100 - x, y] as Point);
+
+/** Umbrella canopy: a half circle with scalloped bites along the bottom. */
+const umbrella = (): Poly => {
+  const sh = new Shape().arc(50, 50, 44, Math.PI, Math.PI * 2);
+  for (const cx of [83, 61, 39, 17]) sh.arc(cx, 50, 11, 0, -Math.PI);
+  return sh.done();
+};
+
+const petals = (cx: number, cy: number, n: number, dist: number, r: number): Poly[] =>
+  Array.from({ length: n }, (_, i) => {
+    const a = (i / n) * Math.PI * 2 - Math.PI / 2;
+    return circle(cx + Math.cos(a) * dist, cy + Math.sin(a) * dist, r, 40);
+  });
+
 export const PICTURES: Picture[] = [
   { name: 'Heart', parts: [{ polys: [heart()], colours: ['Red', 'Pink'] }], background: ['Light blue', 'Yellow'] },
   { name: 'Star', parts: [{ polys: [star(50, 52, 48, 21, 5)], colours: ['Yellow', 'Orange'] }], background: ['Dark blue', 'Purple'] },
@@ -109,6 +124,95 @@ export const PICTURES: Picture[] = [
       { polys: [[[14, 46], [86, 46], [86, 94], [14, 94]]], colours: ['Yellow'] },
     ],
     background: ['Green', 'Light blue'],
+  },
+  {
+    name: 'Sun',
+    parts: [
+      { polys: [circle(50, 50, 24)], colours: ['Yellow'] },
+      { polys: [star(50, 50, 48, 28, 12)], colours: ['Orange', 'Red'] },
+    ],
+    background: ['Light blue', 'Blue'],
+  },
+  {
+    name: 'Flower',
+    parts: [
+      { polys: [circle(50, 34, 9, 40)], colours: ['Yellow'] },
+      { polys: petals(50, 34, 6, 16, 11), colours: ['Pink', 'Red'] },
+      { polys: [tube([[50, 46], [50, 96]], 6), rotEllipse(39, 76, 11, 5, -0.5), rotEllipse(61, 68, 11, 5, 0.5)], colours: ['Green'] },
+    ],
+    background: ['Light blue', 'Yellow'],
+  },
+  {
+    name: 'Rocket',
+    parts: [
+      { polys: [circle(50, 36, 7, 40)], colours: ['Light blue'] },
+      { polys: [new Shape().moveTo(40, 72).quad(42, 90, 50, 98).quad(58, 90, 60, 72).done()], colours: ['Orange', 'Yellow'] },
+      { polys: [[[39, 54], [24, 80], [39, 72]], mirrorX([[39, 54], [24, 80], [39, 72]])], colours: ['Blue'] },
+      { polys: [new Shape().moveTo(50, 4).cubic(66, 18, 66, 50, 61, 72).lineTo(39, 72).cubic(34, 50, 34, 18, 50, 4).done()], colours: ['Red'] },
+    ],
+    background: ['Dark blue', 'Purple'],
+  },
+  {
+    name: 'Sailboat',
+    parts: [
+      { polys: [[[50, 10], [50, 64], [84, 64]]], colours: ['Red'] },
+      { polys: [[[46, 18], [46, 64], [20, 64]]], colours: ['Yellow'] },
+      { polys: [[[12, 68], [88, 68], [76, 84], [24, 84]]], colours: ['Brown'] },
+      { polys: [new Shape().moveTo(0, 88).quad(12, 82, 25, 88).quad(37, 94, 50, 88).quad(62, 82, 75, 88).quad(87, 94, 100, 88).lineTo(100, 100).lineTo(0, 100).done()], colours: ['Blue'] },
+    ],
+    background: ['Light blue'],
+  },
+  {
+    name: 'Apple',
+    parts: [
+      { polys: [rotEllipse(64, 22, 11, 5, -0.4)], colours: ['Green'] },
+      { polys: [tube([[50, 36], [54, 14]], 5)], colours: ['Brown'] },
+      { polys: [circle(39, 60, 28), circle(61, 60, 28)], colours: ['Red'] },
+    ],
+    background: ['Yellow', 'Light blue'],
+  },
+  {
+    name: 'Ice cream',
+    parts: [
+      { polys: [circle(50, 9, 6, 32)], colours: ['Red'] },
+      { polys: [circle(37, 46, 16), circle(63, 46, 16), circle(50, 28, 16)], colours: ['Pink'] },
+      { polys: [[[30, 52], [70, 52], [50, 97]]], colours: ['Orange'] },
+    ],
+    background: ['Light blue', 'Yellow'],
+  },
+  {
+    name: 'Umbrella',
+    parts: [
+      { polys: [umbrella()], colours: ['Purple', 'Pink'] },
+      { polys: [tube([[50, 46], [50, 88], [46, 94], [39, 90]], 5)], colours: ['Brown'] },
+    ],
+    background: ['Light blue', 'Blue'],
+  },
+  {
+    name: 'Cat',
+    parts: [
+      { polys: [ellipse(36, 52, 6, 8, 32), ellipse(64, 52, 6, 8, 32)], colours: ['Green'] },
+      { polys: [[[45, 64], [55, 64], [50, 70]]], colours: ['Pink'] },
+      { polys: [ellipse(50, 56, 36, 30), [[17, 42], [22, 6], [44, 30]], mirrorX([[17, 42], [22, 6], [44, 30]])], colours: ['Orange', 'Yellow'] },
+    ],
+    background: ['Light blue', 'Purple'],
+  },
+  {
+    name: 'Hot air balloon',
+    parts: [
+      { polys: [[[40, 80], [60, 80], [58, 95], [42, 95]]], colours: ['Brown'] },
+      { polys: [ellipse(50, 35, 13, 31, 48)], colours: ['Yellow'] },
+      { polys: [new Shape().moveTo(50, 4).cubic(84, 4, 92, 40, 62, 66).lineTo(38, 66).cubic(8, 40, 16, 4, 50, 4).done()], colours: ['Red'] },
+    ],
+    background: ['Light blue'],
+  },
+  {
+    name: 'Turtle',
+    parts: [
+      { polys: [new Shape().moveTo(16, 62).cubic(18, 20, 82, 20, 84, 62).done()], colours: ['Green', 'Dark green'] },
+      { polys: [ellipse(90, 55, 10, 8), ellipse(30, 66, 8, 10), ellipse(70, 66, 8, 10), [[18, 58], [5, 64], [18, 64]]], colours: ['Yellow'] },
+    ],
+    background: ['Light blue', 'Blue'],
   },
 ];
 
