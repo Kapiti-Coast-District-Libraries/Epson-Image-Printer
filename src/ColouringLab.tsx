@@ -67,12 +67,13 @@ export default function ColouringLab() {
   const pages = useMemo(
     () => seeds.map((sd) => ({ seed: sd, ...render(styleId, sd, { ...opts, showAnswer: answer }, printerView && !answer) })),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [styleId, seed, opts.detail, opts.lineWidth, opts.variant, printerView, grid, answer],
+    [styleId, seed, opts.detail, opts.lineWidth, opts.variant, opts.pieces, printerView, grid, answer],
   );
 
   const settingsText =
     `Colouring style: ${style.name}` +
     (style.variants ? `, kind: ${opts.variant === 'random' ? 'random' : opts.variant}` : '') +
+    (style.pieceKinds ? `, pieces: ${opts.pieces ?? 'random'}` : '') +
     `, detail ${opts.detail}, line ${opts.lineWidth} (picture #${seed})`;
 
   const copySettings = async () => {
@@ -110,7 +111,7 @@ export default function ColouringLab() {
             {STYLES.map((s) => (
               <button
                 key={s.id}
-                onClick={() => set({ styleId: s.id, opts: { ...opts, variant: 'random' } })}
+                onClick={() => set({ styleId: s.id, opts: { ...opts, variant: 'random', pieces: undefined } })}
                 className={`w-full text-left px-3 py-2 rounded-xl border transition-all ${s.id === styleId ? 'bg-[#FF4444]/15 border-[#FF4444]/50' : 'bg-white/5 border-transparent hover:bg-white/10'}`}
               >
                 <div className="text-sm font-bold">{s.name}</div>
@@ -130,6 +131,20 @@ export default function ColouringLab() {
                 >
                   <option value="random">Surprise me (random)</option>
                   {style.variants.map((v) => <option key={v} value={v}>{v}</option>)}
+                </select>
+              </label>
+            )}
+
+            {style.pieceKinds && (
+              <label className="block">
+                <span className="text-[10px] font-mono uppercase tracking-widest text-[#8E9299]">Pieces</span>
+                <select
+                  value={opts.pieces ?? 'random'}
+                  onChange={(e) => setOpt({ pieces: e.target.value === 'random' ? undefined : e.target.value })}
+                  className="mt-1 w-full bg-[#0A0A0B] border border-white/10 rounded-lg px-3 py-2 text-sm"
+                >
+                  <option value="random">Surprise me (random)</option>
+                  {style.pieceKinds.map((v) => <option key={v} value={v}>{v}</option>)}
                 </select>
               </label>
             )}

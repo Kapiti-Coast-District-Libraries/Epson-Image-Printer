@@ -1,6 +1,7 @@
-import { cellsFor } from '../cells';
+import { cellsFor, glassCells, gridCells } from '../cells';
 import { labelSpot, pathOf, pick, tracePoly, type Poly } from '../geom';
-import { todayText, type ColouringStyle } from '../page';
+import { PAGE_WIDTH, todayText, type ColouringStyle } from '../page';
+import { buildLayout, SCENES } from '../scenes';
 import { PICTURES, pictureByName } from '../shapes';
 
 const names = PICTURES.map((p) => p.name);
@@ -64,52 +65,67 @@ export const stainedGlass: ColouringStyle = {
   },
 };
 
+export const PIECE_KINDS = ['Glass', 'Pixels', 'Hexagons'];
+const THIN_PICTURES = ['Rocket', 'Umbrella', 'Flower', 'Sailboat', 'Butterfly', 'Moon', 'Mushroom'];
+
 export const colourByNumber: ColouringStyle = {
   id: 'colour-by-number',
   name: 'Colour by number',
   blurb: 'A hidden picture appears when each numbered piece is coloured in.',
-  variants: names,
+  variants: [...SCENES, ...names],
+  pieceKinds: PIECE_KINDS,
   make: (rng, opts) => {
-    const pic = pictureByName(opts.variant) ?? pick(rng, PICTURES);
-    const groups = [...pic.parts.map((p) => p.colours), pic.background];
-    const key = [...new Set(groups.flat())];
+    // The art area is always the page width minus margins, square.
+    const size = PAGE_WIDTH - 36 - 4;
+    const box = { x: 0, y: 0, w: size, h: size };
+    const layout = buildLayout(opts.variant, box, rng);
+    const isScene = SCENES.includes(layout.label);
+    // Pixels and hexagons blur small or thin shapes, so "random" only uses them for big chunky pictures.
+    const chunky = !isScene && !THIN_PICTURES.includes(layout.label);
+    const roll = rng();
+    const pieces = PIECE_KINDS.includes(opts.pieces ?? '') ? opts.pieces!
+      : !chunky || roll < 0.5 ? 'Glass' : roll < 0.75 ? 'Pixels' : 'Hexagons';
+    const cellIn = (62 - opts.detail * 7) * (isScene ? 0.92 : 1);
+    const polys = layout.parts.map((p) => p.polys);
+    const cells = pieces === 'Glass'
+      ? glassCells(polys, rng, box, { cellIn, cellOut: cellIn * (isScene ? 1.45 : 1.3) }).cells
+      : gridCells(polys, box, pieces === 'Pixels' ? cellIn * 0.85 : cellIn * 1.05, pieces === 'Pixels' ? 'square' : 'hex').cells;
+
+    const groups = [...layout.parts.map((p) => p.colours), layout.background];
+    const colourOf = cells.map((c) => pick(rng, groups[c.part]));
+    // Number the colours in the order they first matter: picture first, background last.
+    const key = [...new Set(groups.flat())].filter((c) => colourOf.includes(c));
+    const nums = colourOf.map((c) => key.indexOf(c) + 1);
     const perRow = 3;
     const rows = Math.ceil(key.length / perRow);
     return {
       title: 'COLOUR BY NUMBER',
-      subtitle: "What's hiding in the picture?",
-      drawArt: (ctx, x, y, w, h) => {
-        const cellIn = 62 - opts.detail * 7;
-        const layout = cellsFor(pic, rng, x + 2, y + 2, w - 4, h - 4, { fill: 0.8, cellIn, cellOut: cellIn * 1.3 });
+      subtitle: isScene ? 'What can you find in this picture?' : "What's hiding in the picture?",
+      drawArt: (ctx, x, y) => {
+        ctx.save();
+        ctx.translate(x + 2, y + 2);
         ctx.lineWidth = Math.max(2, opts.lineWidth - 1);
-        for (const c of layout.cells) {
+        cells.forEach((c, i) => {
           ctx.beginPath();
           tracePoly(ctx, c.poly);
+          if (opts.showAnswer) {
+            ctx.fillStyle = CRAYONS[key[nums[i] - 1]] ?? '#fff';
+            ctx.fill();
+          }
           ctx.stroke();
-        }
+        });
         ctx.lineWidth = opts.lineWidth;
-        ctx.strokeRect(x + 2, y + 2, w - 4, h - 4);
+        ctx.strokeRect(0, 0, size, size);
         ctx.fillStyle = '#000000';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        const nums = layout.cells.map((c) => key.indexOf(pick(rng, groups[c.part])) + 1);
-        if (opts.showAnswer) {
-          layout.cells.forEach((c, i) => {
-            ctx.fillStyle = CRAYONS[key[nums[i] - 1]] ?? '#fff';
-            ctx.beginPath();
-            tracePoly(ctx, c.poly);
-            ctx.fill();
-            ctx.stroke();
-          });
-          ctx.fillStyle = '#000000';
-        }
-        layout.cells.forEach((c, i) => {
-          const num = nums[i];
+        cells.forEach((c, i) => {
           const { p, room } = labelSpot(c.poly);
-          const size = room >= 10 ? 15 : room >= 7 ? 12 : 9;
-          ctx.font = `bold ${size}px sans-serif`;
-          ctx.fillText(String(num), p[0], p[1] + 1);
+          const font = room >= 10 ? 15 : room >= 7 ? 12 : 9;
+          ctx.font = `bold ${font}px sans-serif`;
+          ctx.fillText(String(nums[i]), p[0], p[1] + 1);
         });
+        ctx.restore();
       },
       footer: {
         height: rows * 32 + 18,

@@ -13,6 +13,8 @@ export interface ColourOptions {
   variant: string;
   /** Colour by number only: colour the pieces in, to check the hidden picture (lab only). */
   showAnswer?: boolean;
+  /** Colour by number only: piece shape ('Glass', 'Pixels', 'Hexagons'), or random when unset. */
+  pieces?: string;
 }
 
 export const DEFAULT_OPTIONS: ColourOptions = { detail: 3, lineWidth: 3, variant: 'random' };
@@ -36,6 +38,8 @@ export interface ColouringStyle {
   /** One-line description shown in the lab. */
   blurb: string;
   variants?: string[];
+  /** Piece shapes the lab can choose between (colour by number). */
+  pieceKinds?: string[];
   make: (rng: Rng, opts: ColourOptions) => PageSpec;
 }
 
