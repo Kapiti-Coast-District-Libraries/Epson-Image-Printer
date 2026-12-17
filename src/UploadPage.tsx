@@ -3,6 +3,21 @@ import { supabase } from './supabase';
 import { currentLibrary } from './library';
 import { Upload, CheckCircle2, AlertCircle, RefreshCw, Send, X } from 'lucide-react';
 
+import '@fontsource/fredoka/700.css';
+import '@fontsource/pacifico/400.css';
+import '@fontsource/bangers/400.css';
+import '@fontsource/caveat-brush/400.css';
+
+// Fun fonts for the message (all include macrons for te reo Māori). The first is the default.
+const FONTS = [
+  { id: 'bubbly', label: 'Bubbly', css: '700 {size}px "Fredoka"', size: 38, lineH: 46 },
+  { id: 'fancy', label: 'Fancy', css: '400 {size}px "Pacifico"', size: 34, lineH: 54 },
+  { id: 'comic', label: 'Comic', css: '400 {size}px "Bangers"', size: 44, lineH: 50 },
+  { id: 'brush', label: 'Brush', css: '400 {size}px "Caveat Brush"', size: 44, lineH: 48 },
+  { id: 'plain', label: 'Plain', css: 'bold {size}px Arial, Helvetica, sans-serif', size: 32, lineH: 40 },
+];
+type FontChoice = typeof FONTS[number];
+
 const PRINT_WIDTH = 576; // the receipt printer's width in dots (80mm paper)
 const MAX_NOTE = 150;
 
@@ -43,14 +58,16 @@ function wrapText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number)
 }
 
 /** The photo at printer width, with the message (if any) written underneath. */
-async function composePhoto(src: string, note: string): Promise<HTMLCanvasElement> {
+async function composePhoto(src: string, note: string, fontChoice: FontChoice = FONTS[0]): Promise<HTMLCanvasElement> {
   const img = await loadImage(src);
+  const font = fontChoice.css.replace('{size}', String(fontChoice.size));
+  // Web fonts only download when first used: make sure it is here before drawing with it.
+  if (note.trim()) await document.fonts.load(font, note).catch(() => undefined);
   const photoH = Math.round(img.height * (PRINT_WIDTH / img.width));
 
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d')!;
-  const fontSize = 32, lineH = 40, pad = 24;
-  const font = `bold ${fontSize}px Arial, Helvetica, sans-serif`;
+  const lineH = fontChoice.lineH, pad = 24;
   ctx.font = font;
   const lines = note.trim() ? wrapText(ctx, note.trim(), PRINT_WIDTH - pad * 2) : [];
   const textH = lines.length ? pad * 2 + lines.length * lineH : 0;
@@ -80,6 +97,8 @@ export function UploadPage() {
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
   const [note, setNote] = useState('');
   const [preview, setPreview] = useState<string | null>(null);
+  const [fontId, setFontId] = useState(FONTS[0].id);
+  const fontChoice = FONTS.find((f) => f.id === fontId) ?? FONTS[0];
 
   // Free the photo's memory when it is swapped or the page closes.
   useEffect(() => () => { if (photoUrl) URL.revokeObjectURL(photoUrl); }, [photoUrl]);
@@ -89,12 +108,12 @@ export function UploadPage() {
     if (!photoUrl) { setPreview(null); return; }
     let cancelled = false;
     const t = setTimeout(() => {
-      composePhoto(photoUrl, note)
+      composePhoto(photoUrl, note, fontChoice)
         .then((c) => { if (!cancelled) setPreview(c.toDataURL('image/jpeg', 0.85)); })
         .catch((err) => { if (!cancelled) setMessage({ type: 'error', text: err.message }); });
     }, 150);
     return () => { cancelled = true; clearTimeout(t); };
-  }, [photoUrl, note]);
+  }, [photoUrl, note, fontChoice]);
 
   const handleChoose = (event: React.ChangeEvent<HTMLInputElement>) => {
     const chosen = event.target.files?.[0];
@@ -121,7 +140,7 @@ export function UploadPage() {
       let body: Blob = file;
       let fileExt = file.name.split('.').pop() || 'jpg';
       if (note.trim()) {
-        const canvas = await composePhoto(photoUrl, note);
+        const canvas = await composePhoto(photoUrl, note, fontChoice);
         body = await new Promise<Blob>((resolve, reject) =>
           canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Could not prepare the photo.'))), 'image/jpeg', 0.95));
         fileExt = 'jpg';
@@ -210,6 +229,26 @@ export function UploadPage() {
               />
               <span className="block text-right text-[10px] font-mono text-white/40">{note.length}/{MAX_NOTE}</span>
             </label>
+
+            <div className="space-y-2">
+              <span className="block text-xs font-mono uppercase tracking-widest text-[#8E9299]">Message style</span>
+              <div className="flex flex-wrap gap-2">
+                {FONTS.map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => setFontId(f.id)}
+                    disabled={uploading}
+                    style={{ font: f.css.replace('{size}', '18') }}
+                    className={`px-3 py-1.5 rounded-lg border transition-all ${
+                      f.id === fontId ? 'bg-[#FF4444] border-[#FF4444] text-white' : 'border-white/20 text-white/80'
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+            </div>
 
             <div className="flex gap-3">
               <button
