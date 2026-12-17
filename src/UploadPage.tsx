@@ -1,29 +1,138 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { supabase } from './supabase';
 import { currentLibrary } from './library';
-import { Upload, CheckCircle2, AlertCircle, RefreshCw } from 'lucide-react';
+import { Upload, CheckCircle2, AlertCircle, RefreshCw, Send, X } from 'lucide-react';
+
+const PRINT_WIDTH = 576; // the receipt printer's width in dots (80mm paper)
+const MAX_NOTE = 150;
+
+function loadImage(src: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error('That photo could not be opened. Try another one.'));
+    img.src = src;
+  });
+}
+
+/** Breaks the message into lines that fit the paper, keeping any line breaks the person typed. */
+function wrapText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
+  const lines: string[] = [];
+  for (const para of text.split('\n')) {
+    let line = '';
+    for (const word of para.split(/\s+/).filter(Boolean)) {
+      const next = line ? `${line} ${word}` : word;
+      if (ctx.measureText(next).width <= maxWidth || !line) {
+        line = next;
+      } else {
+        lines.push(line);
+        line = word;
+      }
+      // A single very long word: split it across lines.
+      while (ctx.measureText(line).width > maxWidth && line.length > 1) {
+        let cut = line.length - 1;
+        while (cut > 1 && ctx.measureText(line.slice(0, cut)).width > maxWidth) cut--;
+        lines.push(line.slice(0, cut));
+        line = line.slice(cut);
+      }
+    }
+    lines.push(line);
+  }
+  while (lines.length && !lines[lines.length - 1]) lines.pop();
+  return lines;
+}
+
+/** The photo at printer width, with the message (if any) written underneath. */
+async function composePhoto(src: string, note: string): Promise<HTMLCanvasElement> {
+  const img = await loadImage(src);
+  const photoH = Math.round(img.height * (PRINT_WIDTH / img.width));
+
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d')!;
+  const fontSize = 32, lineH = 40, pad = 24;
+  const font = `bold ${fontSize}px Arial, Helvetica, sans-serif`;
+  ctx.font = font;
+  const lines = note.trim() ? wrapText(ctx, note.trim(), PRINT_WIDTH - pad * 2) : [];
+  const textH = lines.length ? pad * 2 + lines.length * lineH : 0;
+
+  canvas.width = PRINT_WIDTH;
+  canvas.height = photoH + textH;
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(img, 0, 0, PRINT_WIDTH, photoH);
+
+  if (lines.length) {
+    ctx.fillStyle = '#000';
+    ctx.font = font;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    lines.forEach((l, i) => ctx.fillText(l, PRINT_WIDTH / 2, photoH + pad + lineH * (i + 0.5)));
+  }
+  return canvas;
+}
 
 export function UploadPage() {
   const library = currentLibrary();
   const [uploading, setUploading] = useState(false);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
-  const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
+  const [file, setFile] = useState<File | null>(null);
+  const [photoUrl, setPhotoUrl] = useState<string | null>(null);
+  const [note, setNote] = useState('');
+  const [preview, setPreview] = useState<string | null>(null);
 
+  // Free the photo's memory when it is swapped or the page closes.
+  useEffect(() => () => { if (photoUrl) URL.revokeObjectURL(photoUrl); }, [photoUrl]);
+
+  // Redraw the preview as the message is typed.
+  useEffect(() => {
+    if (!photoUrl) { setPreview(null); return; }
+    let cancelled = false;
+    const t = setTimeout(() => {
+      composePhoto(photoUrl, note)
+        .then((c) => { if (!cancelled) setPreview(c.toDataURL('image/jpeg', 0.85)); })
+        .catch((err) => { if (!cancelled) setMessage({ type: 'error', text: err.message }); });
+    }, 150);
+    return () => { cancelled = true; clearTimeout(t); };
+  }, [photoUrl, note]);
+
+  const handleChoose = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const chosen = event.target.files?.[0];
+    event.target.value = ''; // so the same photo can be chosen again later
+    if (!chosen) return;
+    setMessage(null);
+    setFile(chosen);
+    setPhotoUrl(URL.createObjectURL(chosen));
+  };
+
+  const startOver = () => {
+    setFile(null);
+    setPhotoUrl(null);
+    setNote('');
+  };
+
+  const handleSend = async () => {
+    if (!file || !photoUrl) return;
     setUploading(true);
     setMessage(null);
 
     try {
-      const fileExt = file.name.split('.').pop();
+      // With a message, send the photo with the message drawn on; without one, send the photo as it is.
+      let body: Blob = file;
+      let fileExt = file.name.split('.').pop() || 'jpg';
+      if (note.trim()) {
+        const canvas = await composePhoto(photoUrl, note);
+        body = await new Promise<Blob>((resolve, reject) =>
+          canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Could not prepare the photo.'))), 'image/jpeg', 0.95));
+        fileExt = 'jpg';
+      }
       const fileName = `${Math.random().toString(36).substring(2)}_${Date.now()}.${fileExt}`;
       const filePath = `${fileName}`;
 
       // Upload image to Supabase Storage bucket 'uploads'
       const { error: uploadError } = await supabase.storage
         .from('uploads')
-        .upload(filePath, file);
+        .upload(filePath, body, { contentType: body.type || undefined });
 
       if (uploadError) throw uploadError;
 
@@ -42,6 +151,7 @@ export function UploadPage() {
       if (dbError) throw dbError;
 
       setMessage({ type: 'success', text: `Sent to the printer at ${library.name} Library!` });
+      startOver();
     } catch (err: any) {
       console.error('Upload Error:', err);
       setMessage({ type: 'error', text: err.message || 'Failed to upload image.' });
@@ -64,28 +174,63 @@ export function UploadPage() {
           </p>
         </div>
 
-        <label className="block cursor-pointer">
-          <div className="py-12 px-6 border-2 border-dashed border-white/20 hover:border-[#FF4444] rounded-2xl bg-white/5 transition-all flex flex-col items-center justify-center gap-3">
-            {uploading ? (
-              <>
-                <RefreshCw className="w-8 h-8 text-[#FF4444] animate-spin" />
-                <span className="text-xs font-mono uppercase tracking-widest text-white/80">Uploading...</span>
-              </>
-            ) : (
-              <>
-                <Upload className="w-8 h-8 text-[#8E9299]" />
-                <span className="text-xs font-mono uppercase tracking-widest text-white/80">Choose Photo</span>
-              </>
-            )}
+        {!photoUrl ? (
+          <label className="block cursor-pointer">
+            <div className="py-12 px-6 border-2 border-dashed border-white/20 hover:border-[#FF4444] rounded-2xl bg-white/5 transition-all flex flex-col items-center justify-center gap-3">
+              <Upload className="w-8 h-8 text-[#8E9299]" />
+              <span className="text-xs font-mono uppercase tracking-widest text-white/80">Choose Photo</span>
+            </div>
+            <input
+              type="file"
+              accept="image/*"
+              onChange={handleChoose}
+              className="hidden"
+            />
+          </label>
+        ) : (
+          <div className="space-y-4 text-left">
+            <div className="bg-white rounded-xl p-2 max-h-[45vh] overflow-auto">
+              {preview
+                ? <img src={preview} alt="How your print will look" className="w-full" />
+                : <div className="h-40 flex items-center justify-center"><RefreshCw className="w-6 h-6 text-black/40 animate-spin" /></div>}
+            </div>
+
+            <label className="block space-y-2">
+              <span className="text-xs font-mono uppercase tracking-widest text-[#8E9299]">
+                Add a message (optional)
+              </span>
+              <textarea
+                value={note}
+                onChange={(e) => setNote(e.target.value.slice(0, MAX_NOTE))}
+                maxLength={MAX_NOTE}
+                rows={3}
+                placeholder="e.g. Happy birthday Nana!"
+                disabled={uploading}
+                className="w-full rounded-xl bg-white/5 border border-white/20 focus:border-[#FF4444] outline-none p-3 text-base text-white placeholder:text-white/30 resize-none"
+              />
+              <span className="block text-right text-[10px] font-mono text-white/40">{note.length}/{MAX_NOTE}</span>
+            </label>
+
+            <div className="flex gap-3">
+              <button
+                onClick={startOver}
+                disabled={uploading}
+                className="flex-1 py-3 rounded-xl border border-white/20 text-xs font-mono uppercase tracking-widest text-white/80 flex items-center justify-center gap-2 disabled:opacity-40"
+              >
+                <X className="w-4 h-4" /> Change photo
+              </button>
+              <button
+                onClick={handleSend}
+                disabled={uploading || !preview}
+                className="flex-[2] py-3 rounded-xl bg-[#FF4444] text-xs font-mono uppercase tracking-widest text-white font-bold flex items-center justify-center gap-2 disabled:opacity-40"
+              >
+                {uploading
+                  ? <><RefreshCw className="w-4 h-4 animate-spin" /> Sending...</>
+                  : <><Send className="w-4 h-4" /> Send to printer</>}
+              </button>
+            </div>
           </div>
-          <input
-            type="file"
-            accept="image/*"
-            onChange={handleFileUpload}
-            disabled={uploading}
-            className="hidden"
-          />
-        </label>
+        )}
 
         {message && (
           <div className={`p-4 rounded-xl flex items-center justify-center gap-2 text-xs font-mono uppercase tracking-wider ${
